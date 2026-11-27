@@ -146,13 +146,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> initPlayerLicense() async {
-    // must called before setGlobalLicense
-    SuperPlayerPlugin.instance.setSDKListener(
-        licenceLoadedListener: (code, result) {
-      if (code == 0) {}
-    });
-    await SuperPlayerPlugin.setGlobalLicense(LICENSEURL, LICENSEURLKEY);
-    SuperPlayerPlugin.setLicenseFlexibleValid(true);
+    TXLivePlayer.setupLicense(LICENSEURL, LICENSEURLKEY);
   }
 
   Future<void> _pasteFromClipboard() async {

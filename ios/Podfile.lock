@@ -12,21 +12,18 @@ PODS:
   - path_provider_foundation (0.0.1):
     - Flutter
     - FlutterMacOS
-  - permission_handler_apple (9.3.0):
+  - permission_handler_apple (9.4.8):
     - Flutter
-  - record_ios (1.1.0):
+  - record_ios (1.2.1):
     - Flutter
-  - super_player (13.1.0):
+  - TXCustomBeautyProcesserPlugin (1.0.2)
+  - TXLiteAVSDK_IOT (13.5.25024):
+    - TXLiteAVSDK_IOT/IOT (= 13.5.25024)
+  - TXLiteAVSDK_IOT/IOT (13.5.25024)
+  - xp2p_sdk (2.4.73):
     - Flutter
-    - super_player/professional (= 13.1.0)
-  - super_player/professional (13.1.0):
-    - Flutter
-    - TXLiteAVSDK_Professional (= 13.1.20454)
-  - TXLiteAVSDK_Professional (13.1.20454):
-    - TXLiteAVSDK_Professional/Professional (= 13.1.20454)
-  - TXLiteAVSDK_Professional/Professional (13.1.20454)
-  - xp2p_sdk (2.4.50):
-    - Flutter
+    - TXCustomBeautyProcesserPlugin (= 1.0.2)
+    - TXLiteAVSDK_IOT (= 13.5.25024)
 
 DEPENDENCIES:
   - audioplayers_darwin (from `.symlinks/plugins/audioplayers_darwin/ios`)
@@ -37,12 +34,12 @@ DEPENDENCIES:
   - path_provider_foundation (from `.symlinks/plugins/path_provider_foundation/darwin`)
   - permission_handler_apple (from `.symlinks/plugins/permission_handler_apple/ios`)
   - record_ios (from `.symlinks/plugins/record_ios/ios`)
-  - super_player (from `.symlinks/plugins/super_player/ios`)
   - xp2p_sdk (from `.symlinks/plugins/xp2p_sdk/ios`)
 
 SPEC REPOS:
   trunk:
-    - TXLiteAVSDK_Professional
+    - TXCustomBeautyProcesserPlugin
+    - TXLiteAVSDK_IOT
 
 EXTERNAL SOURCES:
   audioplayers_darwin:
@@ -61,8 +58,6 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/permission_handler_apple/ios"
   record_ios:
     :path: ".symlinks/plugins/record_ios/ios"
-  super_player:
-    :path: ".symlinks/plugins/super_player/ios"
   xp2p_sdk:
     :path: ".symlinks/plugins/xp2p_sdk/ios"
 
@@ -73,12 +68,12 @@ SPEC CHECKSUMS:
   Flutter: cabc95a1d2626b1b06e7179b784ebcf0c0cde467
   gal: 6a522c75909f1244732d4596d11d6a2f86ff37a5
   path_provider_foundation: 0b743cbb62d8e47eab856f09262bb8c1ddcfe6ba
-  permission_handler_apple: 9878588469a2b0d0fc1e048d9f43605f92e6cec2
-  record_ios: 840d21cce013c5a3b2168b74a54ebdb4136359e2
-  super_player: 24665898d562428624e101863812bc7fb60883c1
-  TXLiteAVSDK_Professional: fab8ac9da64efa80bef81377b35530a791411a74
-  xp2p_sdk: 7b45971a6cd5e52008c2e84b70aba774d3072d6f
+  permission_handler_apple: ee2fe0fd04551b304eb002714ff067c371c822ed
+  record_ios: 3b171007ae5de51221a3a76d2b379a7105ca98b5
+  TXCustomBeautyProcesserPlugin: 099393b941cb40eda12b3a80bf6c0319957b1cfd
+  TXLiteAVSDK_IOT: d31e77509b03b7310cd54367ca3888381fc39405
+  xp2p_sdk: 75d951b39c907f75130b7dd6e9e4467801fcaf62
 
-PODFILE CHECKSUM: a2e5efea663daadb1f867ae37db9259e6c064aee
+PODFILE CHECKSUM: 171d672cab803ac837810c3aae93d493788e0b49
 
 COCOAPODS: 1.16.2

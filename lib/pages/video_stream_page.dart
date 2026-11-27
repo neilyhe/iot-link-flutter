@@ -24,7 +24,6 @@ class VideoStreamPage extends BaseXP2PStreamPage {
 class _VideoStreamPageState extends BaseXP2PStreamPageState<VideoStreamPage>
     with AudioTalkCapability {
   bool _isTalking = false;
-  bool _isRecording = false;
 
   // AAC文件保存相关
   File? _aacFile;
@@ -47,15 +46,7 @@ class _VideoStreamPageState extends BaseXP2PStreamPageState<VideoStreamPage>
   bool canSendAudio() => _isTalking;
 
   @override
-  void onPlayerEvent(String type, Map<dynamic, dynamic> data) {
-    if (type == 'event') {
-      final eventId = data['event'] ?? 0;
-      // 处理截图完成事件
-      // if (eventId == TXLivePlayEvent.PLAY_EVT_SNAPSHOT_COMPLETE) {
-      //   _saveSnapshotImage(data);
-      // }
-    }
-  }
+  void onPlayerEvent(V2TXLivePlayerListenerType type, dynamic param) {}
 
   /// 初始化AAC文件
   Future<void> _initAacFile() async {
@@ -143,35 +134,8 @@ class _VideoStreamPageState extends BaseXP2PStreamPageState<VideoStreamPage>
 
   /// 录制
   Future<void> _record() async {
-    if (_isRecording) {
-      // 停止录制
-      Logger.i('停止录制', logTag);
-      player?.stopRecord();
-      if (mounted) {
-        setState(() {
-          _isRecording = false;
-        });
-      }
-      showMessage('停止录制');
-    } else {
-      // 开始录制
-      try {
-        final directory = await getApplicationDocumentsDirectory();
-        final fileName = 'record_${DateTime.now().millisecondsSinceEpoch}.mp4';
-        final filePath = '${directory.path}/$fileName';
-        Logger.i('开始录制，保存路径: $filePath', logTag);
-        player?.startRecord(filePath: filePath);
-        if (mounted) {
-          setState(() {
-            _isRecording = true;
-          });
-        }
-        showMessage('开启录制');
-      } catch (e) {
-        Logger.e('录制失败: $e', logTag);
-        showMessage('录制启动失败');
-      }
-    }
+    showMessage('视频录制功能正在开发中...');
+    player?.record();
   }
 
   /// 发送信令测试
@@ -252,9 +216,6 @@ class _VideoStreamPageState extends BaseXP2PStreamPageState<VideoStreamPage>
   void dispose() {
     if (_isTalking) {
       audioRecorder.stopRecording();
-    }
-    if (_isRecording) {
-      player?.stopRecord();
     }
     disposeAudioTalk();
     _closeAacFile();
@@ -341,12 +302,8 @@ class _VideoStreamPageState extends BaseXP2PStreamPageState<VideoStreamPage>
                         ),
                         ElevatedButton.icon(
                           onPressed: _record,
-                          icon: Icon(_isRecording ? Icons.stop : Icons.videocam_outlined),
-                          label: Text(_isRecording ? '停止录制' : '视频录制'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: _isRecording ? Colors.red : null,
-                            foregroundColor: _isRecording ? Colors.white : null,
-                          ),
+                          icon: const Icon(Icons.videocam_outlined),
+                          label: const Text('视频录制'),
                         ),
                       ],
                     ),

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:iot_link_flutter/base/tx_live_player.dart';
 import 'package:xp2p_sdk/xp2p_sdk.dart';
 import 'package:gal/gal.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -30,7 +29,8 @@ abstract class BaseXP2PStreamPageState<T extends BaseXP2PStreamPage>
   String _statusText = '正在初始化...';
   bool _isConnected = false;
   bool _isPlayerReady = false;
-  
+  LiveStreamQuality _quality = LiveStreamQuality.standard;
+
   late String _p2pInfo;
 
   TXLivePlayer? _player;
@@ -52,7 +52,7 @@ abstract class BaseXP2PStreamPageState<T extends BaseXP2PStreamPage>
   void onP2PDisconnect() {}
 
   /// 播放器事件回调
-  void onPlayerEvent(String type, Map<dynamic, dynamic> data) {}
+  void onPlayerEvent(V2TXLivePlayerListenerType type, dynamic param) {}
 
   // ========== XP2P生命周期管理 ==========
   @override
@@ -180,7 +180,7 @@ abstract class BaseXP2PStreamPageState<T extends BaseXP2PStreamPage>
   /// 检查设备状态
   Future<void> _checkDeviceStatus() async {
     Logger.i('检查设备状态', logTag);
-    final commandStr = Command.getDeviceStatus(0, 'standard');
+    final commandStr = Command.getDeviceStatus(0, _quality.value);
     final encode = utf8.encode(commandStr);
     final result = await XP2P.postCommandRequestSync(
         id: id, command: encode, timeoutUs: 2 * 1000 * 1000);
@@ -238,13 +238,12 @@ abstract class BaseXP2PStreamPageState<T extends BaseXP2PStreamPage>
     Logger.d('Video view created: $viewId', logTag);
 
     try {
-      // 创建播放器实例
-      _player = TXLivePlayer(
-        observer: _onPlayerObserver,
-        liveListener: _onLiveListener,
-      );
+      // 复用播放器实例，避免视图重建时重复创建 native 播放器
+      if (_player == null) {
+        _player = TXLivePlayer(observer: _onPlayerObserver);
+        await _player!.initialize();
+      }
 
-      await _player!.initialize();
       await _player!.setRenderView(viewId);
       if (mounted) {
         setState(() {
@@ -268,54 +267,68 @@ abstract class BaseXP2PStreamPageState<T extends BaseXP2PStreamPage>
   }
 
   /// 播放器监听回调
-  void _onPlayerObserver(String type, Map<dynamic, dynamic> data) {
-    if (type == 'event') {
-      final eventId = data['event'] ?? 0;
-      switch (eventId) {
-        case TXLivePlayEvent.PLAY_EVT_PLAY_BEGIN:
-          Logger.i('播放开始', logTag);
-          break;
-        case TXLivePlayEvent.PLAY_EVT_PLAY_LOADING:
-          Logger.i('播放 loading', logTag);
-          break;
-        case TXLivePlayEvent.PLAY_EVT_VOD_LOADING_END:
-          Logger.i('播放 loading 结束', logTag);
-          break;
-        case TXLivePlayEvent.PLAY_EVT_PLAY_END:
-          Logger.i('播放结束', logTag);
-          break;
-        case TXLivePlayEvent.PLAY_ERR_NET_DISCONNECT:
-          Logger.e('网络断连', logTag);
-          break;
-        default:
-          break;
-      }
-    } else if (type == 'netStatus') {
-      Logger.d("==player netStatus= $data", logTag);
+  void _onPlayerObserver(V2TXLivePlayerListenerType type, param) {
+    switch (type) {
+      case V2TXLivePlayerListenerType.onSnapshotComplete:
+        final image = param is Map ? param['image'] : null;
+        if (image is Uint8List) {
+          _saveSnapshotToGallery(image);
+        }
+        break;
+      case V2TXLivePlayerListenerType.onStatisticsUpdate:
+        break;
+      default:
+        Logger.d("==player listener type= ${type.toString()}, param= $param", logTag);
+        break;
     }
 
     // 调用钩子方法让子类处理特定事件
-    onPlayerEvent(type, data);
-  }
-
-  Future<String?> buildUrl() async {
-    final baseUrl = XP2P.delegateHttpFlv(id);
-    Logger.d('delegateHttpFlv, baseUrl: $baseUrl, id: $id', "BaseXp2pStreamPage");
-
-    if (baseUrl.isEmpty) {
-      Logger.e('get an empty url', "BaseXp2pStreamPage");
-      return null;
-    }
-
-    final url = baseUrl + Command.getVideoUrlSuffix(0, LiveStreamQuality.standard.value);
-    Logger.d('delegateHttpFlv, url: $url', "BaseXp2pStreamPage");
-    return url;
+    onPlayerEvent(type, param);
   }
 
   /// 启动拉流播放
   void startLivePlay() async {
-    final url = await buildUrl();
-    await _player?.startPlay(url);
+    final result = await _player?.startPlay(id, quality: _quality);
+    if (result == DELEGATE_FLV_FAILED) {
+      showMessage('无效链接，请检查设备连接！');
+    }
+  }
+
+  /// 切换清晰度
+  ///
+  /// 复用同一个播放器，先停旧流再用新清晰度地址起播，避免新旧流并存崩溃
+  Future<void> switchQuality(LiveStreamQuality quality) async {
+    if (_quality == quality || !_isConnected || _player == null) {
+      return;
+    }
+
+    setState(() {
+      _quality = quality;
+      _isPlayerReady = false;
+    });
+
+    final result = await _player!.switchQuality(id, quality);
+    if (result == V2TXLIVE_OK) {
+      if (mounted) {
+        setState(() {
+          _isPlayerReady = true;
+        });
+      }
+      statusText = '已切换到${_qualityLabel(quality)}';
+    } else {
+      showMessage('切换清晰度失败: $result');
+    }
+  }
+
+  String _qualityLabel(LiveStreamQuality quality) {
+    switch (quality) {
+      case LiveStreamQuality.standard:
+        return '流畅';
+      case LiveStreamQuality.high:
+        return '高清';
+      case LiveStreamQuality.ultra:
+        return '超清';
+    }
   }
 
   // ========== UI组件 ==========
@@ -340,6 +353,25 @@ abstract class BaseXP2PStreamPageState<T extends BaseXP2PStreamPage>
               ),
             ),
           ),
+          if (_isConnected)
+            PopupMenuButton<LiveStreamQuality>(
+              initialValue: _quality,
+              tooltip: '切换清晰度',
+              onSelected: switchQuality,
+              itemBuilder: (context) => LiveStreamQuality.values
+                  .map((quality) => PopupMenuItem<LiveStreamQuality>(
+                        value: quality,
+                        child: Text(_qualityLabel(quality)),
+                      ))
+                  .toList(),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_qualityLabel(_quality)),
+                  const Icon(Icons.arrow_drop_down, size: 18),
+                ],
+              ),
+            ),
         ],
       ),
     );
@@ -347,8 +379,8 @@ abstract class BaseXP2PStreamPageState<T extends BaseXP2PStreamPage>
 
   /// 构建基础视频区域
   Widget buildBaseVideoArea() {
-    return TXPlayerVideo(
-      onRenderViewCreatedListener: onVideoViewCreated,
+    return TRTCCloudVideoView(
+      onViewCreated: onVideoViewCreated,
     );
   }
 
@@ -370,7 +402,6 @@ abstract class BaseXP2PStreamPageState<T extends BaseXP2PStreamPage>
 
     try {
       if (_player != null) {
-        _player!.stopPlay();
         _player!.dispose();
         _player = null;
       }
@@ -400,26 +431,6 @@ abstract class BaseXP2PStreamPageState<T extends BaseXP2PStreamPage>
   }
   
   String get p2pInfo => _p2pInfo;
-
-  FTXLiveListener get _onLiveListener => FTXLiveListener(
-        // 截图完成回调
-        snapshotCompleteCallback: (imageBytes) async {
-          if (imageBytes == null) return;
-          await _saveSnapshotToGallery(imageBytes);
-        },
-        // 录制开始回调
-        recordBeginCallback: (code, storagePath) {
-          Logger.i('录制开始: code=$code, path=$storagePath', logTag);
-        },
-        // 录制进行中回调（避免频繁打印）
-        recordingCallback: (durationMs, storagePath) {
-          // Logger.d('录制中: duration=${durationMs}ms', logTag);
-        },
-        // 录制完成回调
-        recordCompleteCallback: (code, storagePath) async {
-          await _saveVideoToGallery(code, storagePath);
-        },
-      );
 
   /// 保存截图到相册
   Future<void> _saveSnapshotToGallery(Uint8List imageBytes) async {
@@ -456,55 +467,6 @@ abstract class BaseXP2PStreamPageState<T extends BaseXP2PStreamPage>
     }
   }
 
-  /// 保存视频到相册
-  Future<void> _saveVideoToGallery(int code, String storagePath) async {
-    try {
-      Logger.i('录制完成: code=$code, path=$storagePath', logTag);
-
-      if (code != 0) {
-        Logger.e('录制失败: code=$code', logTag);
-        showMessage('录制失败');
-        return;
-      }
-
-      // 检查文件是否存在
-      final file = File(storagePath);
-      if (!await file.exists()) {
-        Logger.e('录制文件不存在: $storagePath', logTag);
-        showMessage('录制文件不存在');
-        return;
-      }
-
-      // 请求存储权限
-      if (Platform.isAndroid) {
-        final status = await Permission.storage.request();
-        if (!status.isGranted) {
-          Logger.e('存储权限被拒绝', logTag);
-          showMessage('需要存储权限才能保存视频');
-          return;
-        }
-      } else if (Platform.isIOS) {
-        final status = await Permission.photos.request();
-        if (!status.isGranted) {
-          Logger.e('相册权限被拒绝', logTag);
-          showMessage('需要相册权限才能保存视频');
-          return;
-        }
-      }
-
-      // 保存到相册
-      await Gal.putVideo(
-        storagePath,
-        album: 'Videos',
-      );
-      
-      Logger.i('视频保存成功: $storagePath', logTag);
-      showMessage('视频已保存到相册');
-    } catch (e, stackTrace) {
-      Logger.e('堆栈信息: $stackTrace', logTag);
-      showMessage('视频保存失败: $e');
-    }
-  }
 }
 
 /// XP2P 回调实现
